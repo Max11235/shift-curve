@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVT Shift Curves</title>
+<script src="/static/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #f6f6f4; --surface: #ffffff; --border: #e2e2de; --text: #191919; --text2: #666666;
+  --grid: #ececea; --accent: #257de0; --danger: #c43d2a;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#8a6d3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#121212; --surface:#1c1c1c; --border:#333; --text:#efefef; --text2:#9c9c9c; --grid:#2a2a2a;
+    --accent:#338ced; --danger:#e5674f;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#b08f55; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding:14px 20px; border-bottom:1px solid var(--border); background:var(--surface); display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+header h1 { font-size:18px; margin:0; }
+header span { color:var(--text2); font-size:13px; }
+main { display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px; }
+.card h2 { font-size:14px; margin:0 0 10px; }
+label { display:block; font-size:12px; color:var(--text2); margin:8px 0 3px; }
+input, select { width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; }
+.row { display:flex; gap:8px; } .row > div { flex:1; }
+button { font:inherit; border-radius:6px; border:1px solid var(--border); background:var(--surface); color:var(--text); padding:6px 10px; cursor:pointer; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; width:100%; margin-top:12px; padding:8px; }
+button:disabled { opacity:.6; cursor:wait; }
+.msg { margin-top:8px; font-size:12px; white-space:pre-wrap; }
+.msg.err { color:var(--danger); }
+.ramp { display:grid; grid-template-columns: 18px 12px 1fr auto; gap:8px; align-items:start; padding:8px 0; border-top:1px solid var(--border); }
+.ramp:first-of-type { border-top:none; }
+.sw { width:12px; height:12px; border-radius:3px; margin-top:4px; }
+.ramp .name { font-weight:600; }
+.ramp .meta { color:var(--text2); font-size:12px; }
+.ramp .acts { display:flex; gap:4px; }
+.ramp .acts button { padding:2px 7px; font-size:12px; }
+.ramp input[type=checkbox] { width:16px; margin-top:3px; }
+.toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+.toolbar select { width:auto; }
+.toolbar label { margin:0; display:flex; gap:6px; align-items:center; color:var(--text); font-size:13px; }
+.toolbar label input { width:auto; }
+.chartbox { position:relative; height:420px; }
+.chartbox.small { height:280px; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width: 1200px) { .grid2 { grid-template-columns:1fr; } }
+table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align:right; padding:5px 8px; border-bottom:1px solid var(--border); }
+th:first-child, td:first-child { text-align:left; }
+th { color:var(--text2); font-weight:500; }
+.note { color:var(--text2); font-size:12px; margin-top:8px; }
+.empty { color:var(--text2); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CVT shift curves</h1>
+  <span>Static shift curve: rpm where flyweight force = primary spring + belt load, computed with CINDER</span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>Add a ramp</h2>
+      <form id="form">
+        <label for="f-name">Name</label>
+        <input id="f-name" placeholder="e.g. 27-2 steeper start" required>
+        <label for="f-car">Car</label>
+        <select id="f-car"></select>
+        <label for="f-dxf">Ramp DXF (inches, x radial, y axial, starts at point A)</label>
+        <input id="f-dxf" type="file" accept=".dxf,.DXF" required>
+        <div class="row">
+          <div><label for="f-roller">Roller dia (mm)</label><input id="f-roller" type="number" step="any" value="13"></div>
+          <div><label for="f-tip">Tip mass per arm (g)</label><input id="f-tip" type="number" step="any" value="125"></div>
+        </div>
+        <div class="row">
+          <div><label for="f-aax">Point A axial from pivot (in)</label><input id="f-aax" type="number" step="any"></div>
+          <div><label for="f-arad">Point A radial from pivot (in)</label><input id="f-arad" type="number" step="any"></div>
+        </div>
+        <button class="primary" id="f-go" type="submit">Compute and save</button>
+        <div class="msg" id="f-msg"></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Saved ramps</h2>
+      <div id="list"><div class="empty">Loading…</div></div>
+      <div class="note">Tick ramps to overlay them. Each ramp keeps its colour.</div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <div class="toolbar">
+        <strong>Shift curve</strong>
+        <select id="xaxis">
+          <option value="speed_mph">x: vehicle speed (mph)</option>
+          <option value="secondary_rpm">x: secondary rpm</option>
+          <option value="overall_ratio">x: overall ratio (CVT × final drive)</option>
+          <option value="ratio">x: CVT ratio</option>
+        </select>
+        <label><input type="checkbox" id="limit" checked> 4000 rpm engine limit</label>
+      </div>
+      <div class="chartbox"><canvas id="c-shift" aria-label="Shift curve chart"></canvas></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <strong>Flyweight force at 3000 rpm vs shift</strong>
+        <div class="chartbox small"><canvas id="c-force" aria-label="Flyweight force chart"></canvas></div>
+      </div>
+      <div class="card">
+        <strong>Ramp profile, relative to the pivot</strong>
+        <div class="chartbox small"><canvas id="c-ramp" aria-label="Ramp profile chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <strong>Selected ramps</strong>
+      <table id="tbl"><thead><tr>
+        <th>Ramp</th><th>Engage rpm</th><th>Shift-out rpm</th><th>Shift-out mph</th><th>End rpm</th>
+        <th>Ratio range</th><th>Ramp angle</th><th>Length × rise (in)</th>
+      </tr></thead><tbody></tbody></table>
+      <div class="note">Belt load per ratio comes from a full-throttle CINDER run of each car. Springs other than the 27 40 lb/in option are the CINDER example values.</div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const color = (i) => css(`--s${(i % 8) + 1}`);
+let CARS = {}, RAMPS = [], selected = new Set();
+try { selected = new Set(JSON.parse(localStorage.getItem('cvt-selected') || '[]')); } catch (e) {}
+const saveSel = () => { try { localStorage.setItem('cvt-selected', JSON.stringify([...selected])); } catch (e) {} };
+const fmt = (v, d = 0) => (v == null || !isFinite(v)) ? '–' : v.toFixed(d);
+
+function baseOpts(xTitle, yTitle) {
+  Chart.defaults.color = css('--text2');
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  return {
+    animation: false, responsive: true, maintainAspectRatio: false, parsing: false,
+    interaction: { mode: 'nearest', intersect: false },
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 14, boxHeight: 3 } },
+      tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.parsed.y, 0)} @ ${fmt(c.parsed.x, 2)}` } } },
+    scales: {
+      x: { type: 'linear', title: { display: true, text: xTitle }, grid: { color: css('--grid') } },
+      y: { type: 'linear', title: { display: true, text: yTitle }, grid: { color: css('--grid') } } },
+    elements: { point: { radius: 0, hitRadius: 6 }, line: { borderWidth: 2, tension: 0 } },
+  };
+}
+const charts = {};
+function mkChart(id, x, y) { charts[id] = new Chart($(id), { type: 'line', data: { datasets: [] }, options: baseOpts(x, y) }); }
+
+async function loadCars() {
+  CARS = await (await fetch('/api/cars')).json();
+  $('f-car').innerHTML = Object.entries(CARS).map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+  fillA();
+}
+function fillA() { const c = CARS[$('f-car').value]; $('f-aax').value = c.point_a_axial_in; $('f-arad').value = c.point_a_radial_in; }
+$('f-car').addEventListener('change', fillA);
+
+async function loadRamps() {
+  RAMPS = await (await fetch('/api/ramps')).json();
+  if (!localStorage.getItem('cvt-selected-init')) {
+    RAMPS.forEach(r => selected.add(r.id));
+    try { localStorage.setItem('cvt-selected-init', '1'); } catch (e) {}
+  }
+  for (const id of [...selected]) if (!RAMPS.find(r => r.id === id)) selected.delete(id);
+  renderList(); render();
+}
+
+function renderList() {
+  if (!RAMPS.length) { $('list').innerHTML = '<div class="empty">No ramps yet. Add one above.</div>'; return; }
+  $('list').innerHTML = RAMPS.map(r => {
+    const s = r.curve.summary;
+    return `<div class="ramp">
+      <input type="checkbox" data-id="${r.id}" ${selected.has(r.id) ? 'checked' : ''} aria-label="Show ${r.name}">
+      <div class="sw" style="background:${color(r.color_index)}"></div>
+      <div><div class="name">${r.name}</div>
+        <div class="meta">${r.car_label.split(' (')[0]} · ${r.roller_mm} mm roller · ${r.tip_g} g</div>
+        <div class="meta">engage ${fmt(s.engage_rpm)} · shift-out ${fmt(s.shiftout_rpm)} rpm</div></div>
+      <div class="acts"><button data-dl="${r.id}" title="Download DXF">DXF</button>
+        <button data-del="${r.id}" title="Delete">✕</button></div></div>`;
+  }).join('');
+  $('list').querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+    cb.checked ? selected.add(cb.dataset.id) : selected.delete(cb.dataset.id); saveSel(); render(); }));
+  $('list').querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => {
+    const a = document.createElement('a'); a.href = `/api/ramps/${b.dataset.dl}/dxf`;
+    a.download = (RAMPS.find(r => r.id === b.dataset.dl).name.replace(/[^\w.-]+/g, '_')) + '.dxf'; a.click(); }));
+  $('list').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+    if (b.textContent !== 'Sure?') { b.textContent = 'Sure?'; setTimeout(() => b.textContent = '✕', 2500); return; }
+    await fetch(`/api/ramps/${b.dataset.del}`, { method: 'DELETE' }); selected.delete(b.dataset.del); saveSel(); loadRamps(); }));
+}
+
+function render() {
+  const sel = RAMPS.filter(r => selected.has(r.id));
+  const xk = $('xaxis').value;
+  const xTitle = { speed_mph: 'vehicle speed (mph)', secondary_rpm: 'secondary rpm', overall_ratio: 'overall ratio (CVT × final drive)', ratio: 'CVT ratio' }[xk];
+  const ds = sel.map(r => ({ label: r.name, borderColor: color(r.color_index), backgroundColor: color(r.color_index),
+    data: r.curve[xk].map((x, i) => ({ x, y: r.curve.primary_rpm[i] })) }));
+  if ($('limit').checked && sel.length) {
+    const xs = sel.flatMap(r => r.curve[xk]); const lo = Math.min(...xs), hi = Math.max(...xs);
+    ds.push({ label: 'engine limit', borderColor: css('--text2'), borderDash: [4, 4], borderWidth: 1, data: [{ x: lo, y: 4000 }, { x: hi, y: 4000 }] });
+  }
+  const c = charts['c-shift']; c.data.datasets = ds; c.options.scales.x.title.text = xTitle;
+  c.options.scales.x.reverse = (xk === 'ratio' || xk === 'overall_ratio'); c.update();
+  charts['c-force'].data.datasets = sel.map(r => ({ label: r.name, borderColor: color(r.color_index), backgroundColor: color(r.color_index),
+    data: r.curve.force_shift_in.map((x, i) => ({ x, y: r.curve.force_3000rpm_N[i] })) }));
+  charts['c-force'].update();
+  charts['c-ramp'].data.datasets = sel.map(r => ({ label: r.name, borderColor: color(r.color_index), backgroundColor: color(r.color_index),
+    data: r.curve.ramp.profile_axial_in.map((x, i) => ({ x: r.point_a_axial_in - x, y: r.point_a_radial_in + r.curve.ramp.profile_radial_in[i] })) }));
+  charts['c-ramp'].options.scales.x.reverse = true;
+  charts['c-ramp'].update();
+  $('tbl').querySelector('tbody').innerHTML = sel.map(r => { const s = r.curve.summary, g = r.curve.ramp;
+    return `<tr><td><span class="sw" style="display:inline-block;margin-right:6px;background:${color(r.color_index)}"></span>${r.name}</td>
+      <td>${fmt(s.engage_rpm)}</td><td>${fmt(s.shiftout_rpm)}</td><td>${fmt(s.shiftout_mph, 1)}</td><td>${fmt(s.end_rpm)}</td>
+      <td>${fmt(s.low_ratio, 2)} → ${fmt(s.top_ratio, 2)}</td><td>${fmt(g.angle_min_deg, 1)}°–${fmt(g.angle_max_deg, 1)}°</td>
+      <td>${fmt(g.length_in, 3)} × ${fmt(g.rise_in, 3)}</td></tr>`; }).join('') ||
+    '<tr><td colspan="8" class="empty">Tick a saved ramp to see it here.</td></tr>';
+}
+$('xaxis').addEventListener('change', render);
+$('limit').addEventListener('change', render);
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const file = $('f-dxf').files[0]; if (!file) return;
+  const btn = $('f-go'), msg = $('f-msg');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Computing with CINDER (about 10–20 s)…';
+  try {
+    const body = { name: $('f-name').value, car: $('f-car').value, dxf: await file.text(), dxf_name: file.name,
+      roller_mm: $('f-roller').value, tip_g: $('f-tip').value,
+      point_a_axial_in: $('f-aax').value, point_a_radial_in: $('f-arad').value };
+    const res = await fetch('/api/ramps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.statusText);
+    selected.add(out.id); saveSel(); msg.textContent = `Saved "${out.name}" (${out.curve.ramp.description}).`; $('f-name').value = ''; $('f-dxf').value = '';
+    await loadRamps();
+  } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  finally { btn.disabled = false; }
+});
+
+mkChart('c-shift', 'vehicle speed (mph)', 'primary (engine) rpm');
+mkChart('c-force', 'primary shift (in)', 'flyweight force (N)');
+mkChart('c-ramp', 'axial distance from pivot (in)', 'radial height above pivot (in)');
+loadCars().then(loadRamps);
+</script>
+</body>
+</html>

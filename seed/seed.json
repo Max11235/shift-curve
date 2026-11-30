@@ -1,0 +1,8 @@
+[
+ {"name": "26-1 (target)", "car": "26", "dxf": "26-1.dxf", "roller_mm": 13, "point_a_axial_in": 1.5, "point_a_radial_in": 0.2776},
+ {"name": "27-1 (original)", "car": "27_73", "dxf": "27-1.dxf", "roller_mm": 13, "point_a_axial_in": 1.504, "point_a_radial_in": 0.035},
+ {"name": "27 matched, 13 mm", "car": "27_73", "dxf": "27_matched_13mm.dxf", "roller_mm": 13, "point_a_axial_in": 1.39205, "point_a_radial_in": 0.05155},
+ {"name": "27 matched, 16 mm", "car": "27_73", "dxf": "27_matched_16mm.dxf", "roller_mm": 16, "point_a_axial_in": 1.41636, "point_a_radial_in": 0.10537},
+ {"name": "27 backup 40 lb/in, 13 mm", "car": "27_40", "dxf": "27_backup40_13mm.dxf", "roller_mm": 13, "point_a_axial_in": 1.34756, "point_a_radial_in": 0.07852},
+ {"name": "27 backup 40 lb/in, 16 mm", "car": "27_40", "dxf": "27_backup40_16mm.dxf", "roller_mm": 16, "point_a_axial_in": 1.36124, "point_a_radial_in": 0.13597}
+]
